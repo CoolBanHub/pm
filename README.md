@@ -37,7 +37,7 @@ curl -fsSL https://raw.githubusercontent.com/CoolBanHub/pm/main/install.sh | sh 
 - `start_secs` 启动稳定窗口：STARTING 状态，早期退出视为启动失败并重试
 - 时间窗重启限流，持续失败后进入 `FATAL`
 - 独立进程组管理，优雅停止超时后强制结束整个进程树
-- CPU、内存、PID、TCP 监听端口、运行时间、进程树和重启次数监控；Go 程序可选采集 goroutine 数
+- CPU、内存、GPU 内存、PID、TCP 监听端口、运行时间、进程树和重启次数监控；Go 程序可选采集 goroutine 数
 - stdout/stderr 实时日志与在线日志切割
 - 持久化生命周期事件历史，事件文件自动压缩
 - 响应式 Web 管理后台和实时日志流
@@ -153,7 +153,7 @@ CLI 不依赖 HTTP，所有操作都通过 Unix Socket 完成。CLI 会依次使
 
 `pm up` 是 `pm daemon` 的短别名，参数会原样传递，因此 `pm up -d` 等价于 `pm daemon -d`。
 
-`status` 会显示状态、持久化模式、PID、TCP 监听端口、CPU、内存、直接子进程、全部后代进程、Go goroutine、运行时间、启动次数、优先级和退出信息。`list` 是更精简的概览，显示名称、分组、状态、PID、TCP 监听端口、运行时间和描述。
+`status` 会显示状态、持久化模式、PID、TCP 监听端口、CPU、内存、GPU 内存、直接子进程、全部后代进程、Go goroutine、运行时间、启动次数、优先级和退出信息。`list` 是更精简的概览，显示名称、分组、状态、PID、TCP 监听端口、运行时间和描述。
 
 `stop` 只停止当前运行实例，daemon 或机器重启后仍会按 `autostart` 再次启动。`pause` 和 `disable` 会持久化标记并停止程序，之后 PM 被 systemd 重启也不会拉起它；分别使用 `resume` 和 `enable` 清除标记并立即启动。`autostart: false` 的程序始终只手动启动。
 
@@ -256,6 +256,8 @@ pprof_url: http://127.0.0.1:6060/debug/pprof
 ```
 
 PM 请求该地址下的 `/goroutine?debug=1`，单次采集超时为 750ms。生产环境不要把 pprof 端口直接暴露到公网。
+
+GPU 内存与 TCP 端口一样按进程树汇总：主进程及全部后代进程占用的 GPU 内存之和，树中任一进程读不到时显示 `-`。macOS 通过系统 `footprint` 统计 IOAccelerator、IOSurface 等 GPU 映射区域（Apple 芯片为统一内存，这部分与系统内存共用）；Linux 通过 `nvidia-smi` 读取 NVIDIA 显存，其中的 PID 以内核视角为准，容器若使用独立的 PID 命名空间则无法对应。主机无法统计时显示 `-`，Web 后台不显示该列和汇总卡片。
 
 Web 后台可以通过“添加进程”和进程详情中的“编辑配置”完成常用配置，不需要直接编辑 YAML。原始配置编辑器仍保留给高级场景。
 

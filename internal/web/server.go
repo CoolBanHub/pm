@@ -344,6 +344,7 @@ func (s *Server) handleProcesses(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"processes":  response.Processes,
 		"host":       response.Host,
+		"disk_used":  response.DiskUsed,
 		"disk_total": response.DiskTotal,
 		"timestamp":  time.Now(),
 	})

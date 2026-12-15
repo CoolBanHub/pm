@@ -18,7 +18,7 @@ const COLUMNS = [
   { key: 'ports', label: 'TCP 端口', width: 7 },
   { key: 'cpu', label: 'CPU', width: 5 },
   { key: 'mem', label: '内存', width: 7 },
-  { key: 'disk', label: '磁盘', width: 8 },
+  { key: 'gpu', label: 'GPU 内存', width: 7 },
   { key: 'children', label: '子进程', width: 5 },
   { key: 'goroutines', label: '协程', width: 6 },
   { key: 'up', label: '运行时间', width: 5 },
@@ -45,7 +45,9 @@ const state = {
   // new
   sortKey: 'name', sortDir: 'asc',
   lastSig: '', lastCount: -1, firstLoad: true,
-  host: null, diskTotal: 0,
+  host: null, diskUsed: 0, diskTotal: 0,
+  // GPU 内存是否可统计；null 表示尚未读到主机信息
+  gpuSupported: null,
   hiddenCols: new Set(loadHiddenCols()),
 };
 
@@ -134,7 +136,10 @@ async function loadProcesses() {
     const data = await api('/api/v1/processes');
     state.processes = data.processes || [];
     state.host = data.host || null;
+    state.diskUsed = data.disk_used || 0;
     state.diskTotal = data.disk_total || 0;
+    const gpuSupported = !!data.host?.gpu_supported;
+    if (gpuSupported !== state.gpuSupported) { state.gpuSupported = gpuSupported; applyColumnVisibility(); }
     const currentNames = new Set(state.processes.map(process => process.name));
     state.selectedNames = new Set([...state.selectedNames].filter(name => currentNames.has(name)));
     renderGroupOptions();
@@ -202,7 +207,6 @@ function renderSummary() {
   const failed = state.processes.filter(p => p.state === 'FATAL').length;
   const idle = state.processes.length - running - failed;
   const memory = state.processes.reduce((sum, p) => sum + (p.memory_bytes || 0), 0);
-  const disk = state.processes.reduce((sum, p) => sum + (p.disk_bytes > 0 ? p.disk_bytes : 0), 0);
   $('#summary-total').textContent = state.processes.length;
   $('#summary-groups').textContent = new Set(state.processes.map(p => p.group || 'default')).size;
   $('#summary-running').textContent = running;
@@ -212,10 +216,20 @@ function renderSummary() {
   $('#summary-memory').textContent = memTotal > 0
     ? `${formatBytes(memory)} / ${formatBytes(memTotal)} (${pct(memory, memTotal)})`
     : formatBytes(memory);
+  // 磁盘占用是 PM 数据目录所在磁盘的整盘用量
   const diskTotal = state.diskTotal || 0;
   $('#summary-disk').textContent = diskTotal > 0
-    ? `${formatBytes(disk)} / ${formatBytes(diskTotal)} (${pct(disk, diskTotal)})`
-    : formatBytes(disk);
+    ? `${formatBytes(state.diskUsed)} / ${formatBytes(diskTotal)} (${pct(state.diskUsed, diskTotal)})`
+    : formatBytes(state.diskUsed);
+  // GPU 内存：主机不支持统计时整张卡片保持隐藏
+  $('#stat-gpu').classList.toggle('hidden', !state.gpuSupported);
+  const gpu = state.processes.reduce((sum, p) => sum + (p.gpu_bytes || 0), 0);
+  const gpuTotal = state.host?.gpu_memory_total || 0;
+  // 有运行中的进程没测到时，合计不完整，不显示
+  const gpuUnmeasured = state.processes.some(p => p.pid && p.gpu_bytes == null);
+  $('#summary-gpu').textContent = gpuUnmeasured ? '-'
+    : gpuTotal > 0 ? `${formatBytes(gpu)} / ${formatBytes(gpuTotal)} (${pct(gpu, gpuTotal)})`
+    : formatBytes(gpu);
   const cores = state.host?.cpu_count || 0;
   $('#summary-cores').textContent = cores > 0 ? cores : '-';
   const thCpu = $('#th-cpu');
@@ -250,7 +264,7 @@ function sortProcesses(list) {
       case 'state': va = STATE_ORDER[a.state] ?? 9; vb = STATE_ORDER[b.state] ?? 9; break;
       case 'cpu': va = a.cpu_percent || 0; vb = b.cpu_percent || 0; break;
       case 'memory': va = a.memory_bytes || 0; vb = b.memory_bytes || 0; break;
-      case 'disk': va = a.disk_bytes ?? -1; vb = b.disk_bytes ?? -1; break;
+      case 'gpu': va = a.gpu_bytes ?? -1; vb = b.gpu_bytes ?? -1; break;
       case 'children': va = a.child_processes || 0; vb = b.child_processes || 0; break;
       case 'goroutines': va = a.goroutines ?? -1; vb = b.goroutines ?? -1; break;
       case 'pid': va = a.pid || 0; vb = b.pid || 0; break;
@@ -291,7 +305,7 @@ function rowMarkup(process, animate) {
     <td class="cell-ports" data-label="TCP 端口" title="TCP 监听端口：${escapeAttr(formatTCPPorts(process.tcp_ports))}"><span class="metric">${escapeHTML(formatTCPPorts(process.tcp_ports))}</span></td>
     <td class="num-col cell-cpu" data-label="CPU"><span class="metric">${process.pid ? `${(process.cpu_percent || 0).toFixed(1)}%` : '-'}</span></td>
     <td class="num-col cell-mem" data-label="内存"><span class="metric">${process.pid ? formatBytes(process.memory_bytes || 0) : '-'}</span></td>
-    <td class="num-col cell-disk" data-label="磁盘" title="工作目录占用"><span class="metric">${process.disk_bytes >= 0 ? formatBytes(process.disk_bytes) : '-'}</span></td>
+    <td class="num-col cell-gpu" data-label="GPU 内存"><span class="metric">${process.pid && process.gpu_bytes != null ? formatBytes(process.gpu_bytes) : '-'}</span></td>
     <td class="num-col cell-children" data-label="子进程"><span class="metric">${process.pid ? (process.child_processes || 0) : '-'}</span></td>
     <td class="num-col cell-goroutines" data-label="协程"><span class="metric">${process.pid && Number.isInteger(process.goroutines) ? process.goroutines : '-'}</span></td>
     <td class="num-col cell-up" data-label="运行时间">${escapeHTML(process.uptime || '-')}</td>
@@ -342,7 +356,7 @@ function updateRowsInPlace(processes) {
     const portsCell = row.querySelector('.cell-ports'); if (portsCell) portsCell.title = `TCP 监听端口：${ports}`;
     setHTML('.cell-cpu', `<span class="metric">${p.pid ? `${(p.cpu_percent || 0).toFixed(1)}%` : '-'}</span>`);
     setHTML('.cell-mem', `<span class="metric">${p.pid ? formatBytes(p.memory_bytes || 0) : '-'}</span>`);
-    setHTML('.cell-disk', `<span class="metric">${p.disk_bytes >= 0 ? formatBytes(p.disk_bytes) : '-'}</span>`);
+    setHTML('.cell-gpu', `<span class="metric">${p.pid && p.gpu_bytes != null ? formatBytes(p.gpu_bytes) : '-'}</span>`);
     setHTML('.cell-children', `<span class="metric">${p.pid ? (p.child_processes || 0) : '-'}</span>`);
     setHTML('.cell-goroutines', `<span class="metric">${p.pid && Number.isInteger(p.goroutines) ? p.goroutines : '-'}</span>`);
     const up = row.querySelector('.cell-up'); if (up) up.textContent = p.uptime || '-';
@@ -501,12 +515,17 @@ $('#selection-clear').addEventListener('click', () => { state.selectedNames.clea
    Column visibility (show / hide columns)
    ============================================================ */
 function applyColumnVisibility() {
-  COLUMNS.forEach(({ key }) => document.body.classList.toggle(`hide-col-${key}`, state.hiddenCols.has(key)));
-  const reclaimedWidth = COLUMNS.reduce((sum, column) => sum + (state.hiddenCols.has(column.key) ? column.width : 0), 0);
-  document.documentElement.style.setProperty('--name-column-width', `calc(${14 + reclaimedWidth}% - 42px)`);
+  // 主机不支持统计 GPU 内存时，这一列无论本地设置如何都隐藏
+  const hidden = new Set(state.hiddenCols);
+  if (state.gpuSupported === false) hidden.add('gpu');
+  COLUMNS.forEach(({ key }) => document.body.classList.toggle(`hide-col-${key}`, hidden.has(key)));
+  const reclaimedWidth = COLUMNS.reduce((sum, column) => sum + (hidden.has(column.key) ? column.width : 0), 0);
+  document.documentElement.style.setProperty('--name-column-width', `calc(${15 + reclaimedWidth}% - 42px)`);
 }
 function renderColumnMenu() {
-  $('#column-menu').innerHTML = COLUMNS.map(({ key, label }) =>
+  // 不支持统计的主机不提供 GPU 内存这一项
+  const columns = COLUMNS.filter(({ key }) => key !== 'gpu' || state.gpuSupported !== false);
+  $('#column-menu').innerHTML = columns.map(({ key, label }) =>
     `<label><input type="checkbox" data-col="${escapeAttr(key)}" ${state.hiddenCols.has(key) ? '' : 'checked'}><span>${escapeHTML(label)}</span></label>`
   ).join('');
 }
@@ -618,7 +637,7 @@ function renderDrawer() {
   const p = state.selected; if (!p) return;
   $('#drawer-title').textContent = p.name; $('#drawer-state').outerHTML = statusBadge(p.state, 'drawer-state', p.paused);
   $('#tab-overview').innerHTML = `<div class="detail-grid">
-    ${detail('状态', p.state)}${detail('所属分组', p.group || 'default')}${detail('PID', p.pid || '-')}${detail('CPU', p.pid ? `${(p.cpu_percent || 0).toFixed(1)}%` : '-')}${detail('内存', p.pid ? formatBytes(p.memory_bytes || 0) : '-')}
+    ${detail('状态', p.state)}${detail('所属分组', p.group || 'default')}${detail('PID', p.pid || '-')}${detail('CPU', p.pid ? `${(p.cpu_percent || 0).toFixed(1)}%` : '-')}${detail('内存', p.pid ? formatBytes(p.memory_bytes || 0) : '-')}${detail('GPU 内存', p.pid && p.gpu_bytes != null ? formatBytes(p.gpu_bytes) : '-')}
     ${detail('TCP 监听端口', p.pid ? formatTCPPorts(p.tcp_ports) : '-')}${detail('直接子进程', p.pid ? (p.child_processes || 0) : '-')}${detail('全部后代进程', p.pid ? (p.descendant_processes || 0) : '-')}${detail('Go 协程', p.pid && Number.isInteger(p.goroutines) ? p.goroutines : '-')}
     ${detail('运行时间', p.uptime || '-')}${detail('启动次数', p.starts)}${detail('重启次数', p.restarts)}${detail('重启策略', p.restart_policy)}
     ${detail('命令', commandText(p), true)}${detail('工作目录', p.directory || '-', true)}${detail('标准输出', p.stdout_log || '未配置', true)}${detail('标准错误', p.stderr_log || '未配置', true)}

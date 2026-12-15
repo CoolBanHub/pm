@@ -13,6 +13,9 @@ func TestCachedHostInfo(t *testing.T) {
 	if info.TotalMemory <= 0 {
 		t.Errorf("total memory = %d, want > 0", info.TotalMemory)
 	}
+	if info.GPUSupported != gpuMemoryAvailable() {
+		t.Errorf("gpu supported = %v, want %v", info.GPUSupported, gpuMemoryAvailable())
+	}
 	// Cached: second call returns the same pointer.
 	if CachedHostInfo() != info {
 		t.Error("CachedHostInfo did not return the cached pointer")

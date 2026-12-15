@@ -361,9 +361,9 @@ tbody tr { transition: background-color .12s; }
 tbody tr:hover { background: var(--surface-hover); }
 .check-column { width: 42px; text-align: center; }
 /* 名称列吸收隐藏列留下的空间，避免固定宽度的复选框列被撑宽；窄屏交给横向滚动 */
-th:nth-child(2) { width: var(--name-column-width, 14%); } th:nth-child(3) { width: 12%; } th:nth-child(4) { width: 4%; }
+th:nth-child(2) { width: var(--name-column-width, 15%); } th:nth-child(3) { width: 12%; } th:nth-child(4) { width: 4%; }
 th:nth-child(5), th:nth-child(7), th:nth-child(10), th:nth-child(12), th:nth-child(13) { width: 5%; }
-th:nth-child(6) { width: 7%; } th:nth-child(8) { width: 7%; } th:nth-child(9) { width: 8%; } th:nth-child(11) { width: 6%; } th:last-child { width: 17%; }
+th:nth-child(6), th:nth-child(8), th:nth-child(9) { width: 7%; } th:nth-child(11) { width: 6%; } th:last-child { width: 17%; }
 td.check-column { padding-left: 0; padding-right: 0; text-align: center; text-overflow: clip; }
 input[type="checkbox"] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
 
@@ -399,7 +399,7 @@ body.hide-col-pid .col-pid, body.hide-col-pid .cell-pid,
 body.hide-col-ports .col-ports, body.hide-col-ports .cell-ports,
 body.hide-col-cpu .col-cpu, body.hide-col-cpu .cell-cpu,
 body.hide-col-mem .col-mem, body.hide-col-mem .cell-mem,
-body.hide-col-disk .col-disk, body.hide-col-disk .cell-disk,
+body.hide-col-gpu .col-gpu, body.hide-col-gpu .cell-gpu,
 body.hide-col-children .col-children, body.hide-col-children .cell-children,
 body.hide-col-goroutines .col-goroutines, body.hide-col-goroutines .cell-goroutines,
 body.hide-col-up .col-up, body.hide-col-up .cell-up,
@@ -620,7 +620,7 @@ body.hide-col-restarts .col-restarts, body.hide-col-restarts .cell-restarts { di
   .cell-state { order: 2; flex-shrink: 0; }
   /* group + metrics flow and wrap into labeled chips (never shrink/clip) */
   .cell-group { order: 8; flex-shrink: 0; }
-  .cell-pid, .cell-ports, .cell-cpu, .cell-mem, .cell-children, .cell-goroutines, .cell-up, .cell-restarts { order: 9; flex-shrink: 0; }
+  .cell-pid, .cell-ports, .cell-cpu, .cell-mem, .cell-gpu, .cell-children, .cell-goroutines, .cell-up, .cell-restarts { order: 9; flex-shrink: 0; }
   .cell-ports { max-width: 100%; white-space: normal; }
   /* actions claim the last row */
   .cell-actions { order: 20; flex-basis: 100%; }
@@ -628,7 +628,7 @@ body.hide-col-restarts .col-restarts, body.hide-col-restarts .cell-restarts { di
 
   /* labels in front of labeled cells */
   .cell-group::before, .cell-state::before,
-  .cell-pid::before, .cell-ports::before, .cell-cpu::before, .cell-mem::before,
+  .cell-pid::before, .cell-ports::before, .cell-cpu::before, .cell-mem::before, .cell-gpu::before,
   .cell-children::before, .cell-goroutines::before, .cell-up::before, .cell-restarts::before {
     content: attr(data-label);
     color: var(--faint);

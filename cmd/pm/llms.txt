@@ -16,7 +16,7 @@ pm daemon -d            # start the daemon in the background (or run under launc
 sudo pm systemd         # Linux: install, enable at boot, and start pm.service
 pm update               # update this binary from the latest GitHub release
 pm list                 # compact list of managed processes
-pm status               # detailed table (CPU, memory, uptime, restarts, exit)
+pm status               # detailed table (CPU, memory, GPU memory, uptime, restarts, exit)
 ```
 
 On the first run, PM creates `~/.pm/` and writes a default, editable config to
@@ -61,8 +61,9 @@ pm version
 ```
 
 `status` shows full detail (state, PID, TCP listening ports, CPU, memory,
-child/descendant process counts, Go goroutines when configured, uptime, start
-count, priority, exit code, last error). `list` is a compact quick overview.
+GPU memory when the host reports it, child/descendant process counts, Go
+goroutines when configured, uptime, start count, priority, exit code, last
+error). `list` is a compact quick overview.
 Process actions accept several names, group targets, or the literal `all`.
 Groups are addressed as `group:NAME` or supervisor-style `NAME:*`, e.g.
 `pm stop group:web`. Batch operations run in `priority` order: startup
@@ -152,6 +153,14 @@ load and on web edits; the daemon refuses to start on invalid config.
 `${VAR}` expansion from the daemon's own environment (undefined → empty string).
 Text without `${}` (e.g. `$HOME` inside a shell snippet) passes through to the
 child untouched.
+
+GPU memory is the total for the whole process tree (the managed process plus
+every descendant); a tree with a process that could not be read shows `-`. On
+macOS it comes from the system `footprint` tool's IOAccelerator/IOSurface
+categories (Apple silicon has unified memory, shared with system memory); on
+Linux from `nvidia-smi`, whose PIDs are the kernel's and do not match inside a
+container with a PID namespace of its own. A host that cannot report GPU
+memory shows `-`, and the web console leaves the column and summary card out.
 
 Child and descendant counts are collected automatically from OS process
 relationships. TCP metrics contain only listening ports and include sockets

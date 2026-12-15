@@ -79,7 +79,11 @@
           <span class="stat-icon muted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg></span>
           <div class="stat-body"><span>内存占用</span><strong id="summary-memory">0 B</strong></div>
         </div>
-        <div class="stat-card resources">
+        <div class="stat-card resources hidden" id="stat-gpu" title="各进程进程树占用的 GPU 内存之和">
+          <span class="stat-icon muted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg></span>
+          <div class="stat-body"><span>GPU 内存</span><strong id="summary-gpu">0 B</strong></div>
+        </div>
+        <div class="stat-card resources" title="PM 数据目录所在磁盘的已用空间 / 容量">
           <span class="stat-icon muted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg></span>
           <div class="stat-body"><span>磁盘占用</span><strong id="summary-disk">0 B</strong></div>
         </div>
@@ -148,7 +152,7 @@
                 <th data-sort="ports" class="col-ports"><span>TCP 端口</span><i class="sort-ic" aria-hidden="true"></i></th>
                 <th data-sort="cpu" id="th-cpu" class="num-col col-cpu" title="占单核 CPU 比例（满载 100%，可超 100%）"><span>CPU</span><i class="sort-ic" aria-hidden="true"></i></th>
                 <th data-sort="memory" class="num-col col-mem" title="进程驻留物理内存（RSS）"><span>内存</span><i class="sort-ic" aria-hidden="true"></i></th>
-                <th data-sort="disk" class="num-col col-disk" title="工作目录占用"><span>磁盘</span><i class="sort-ic" aria-hidden="true"></i></th>
+                <th data-sort="gpu" class="num-col col-gpu" title="进程树占用的 GPU 内存（主进程及全部后代进程之和）；未在运行或读不到时显示 -"><span>GPU 内存</span><i class="sort-ic" aria-hidden="true"></i></th>
                 <th data-sort="children" class="num-col col-children"><span>子进程</span><i class="sort-ic" aria-hidden="true"></i></th>
                 <th data-sort="goroutines" class="num-col col-goroutines"><span>协程</span><i class="sort-ic" aria-hidden="true"></i></th>
                 <th data-sort="uptime" class="num-col col-up"><span>运行时间</span><i class="sort-ic" aria-hidden="true"></i></th>

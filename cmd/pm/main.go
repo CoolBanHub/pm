@@ -272,11 +272,9 @@ func serveDaemon(configPath string, cfg config.Config) error {
 		return err
 	}
 	manager := supervisor.NewWithState(cfg.Programs, events, states)
-	if monitor, err := supervisor.NewDiskMonitor(cfg.StateDir, 5*time.Minute); err != nil {
-		logger.Printf("disk monitor: %v", err)
-	} else {
-		manager.SetDiskMonitor(monitor)
-		defer monitor.Stop()
+	// Earlier versions cached the sizes of working directories in these files.
+	for _, name := range []string{"disk.db", "disk.db-wal", "disk.db-shm"} {
+		_ = os.Remove(filepath.Join(cfg.StateDir, name))
 	}
 	for _, err := range manager.Autostart() {
 		logger.Printf("autostart: %v", err)
@@ -410,7 +408,7 @@ func controlCommand(socket, action string, names []string) error {
 		return errors.New(response.Message)
 	}
 	if action == "status" {
-		printHostLine(response.Host, response.DiskTotal)
+		printHostLine(response.Host, response.DiskUsed, response.DiskTotal)
 		printStatuses(response.Processes)
 	} else if response.Message != "" {
 		fmt.Println(response.Message)
@@ -432,10 +430,10 @@ func listCommand(socket string, names []string) error {
 
 func printStatuses(statuses []supervisor.Status) {
 	rows := [][]string{
-		{"NAME", "GROUP", "STATE", "MODE", "PID", "TCP PORTS", "CPU", "MEMORY", "DISK", "CHILDREN", "DESCENDANTS", "GOROUTINES", "UPTIME", "STARTS", "PRIORITY", "EXIT", "DETAIL"},
+		{"NAME", "GROUP", "STATE", "MODE", "PID", "TCP PORTS", "CPU", "MEMORY", "GPU", "CHILDREN", "DESCENDANTS", "GOROUTINES", "UPTIME", "STARTS", "PRIORITY", "EXIT", "DETAIL"},
 	}
 	for _, status := range statuses {
-		pid, tcpPorts, cpu, memory, disk, children, descendants, goroutines, exit := "-", "-", "-", "-", "-", "-", "-", "-", "-"
+		pid, tcpPorts, cpu, memory, gpu, children, descendants, goroutines, exit := "-", "-", "-", "-", "-", "-", "-", "-", "-"
 		mode := "enabled"
 		if status.Disabled {
 			mode = "disabled"
@@ -449,14 +447,14 @@ func printStatuses(statuses []supervisor.Status) {
 			tcpPorts = formatTCPPorts(status.TCPPorts)
 			cpu = fmt.Sprintf("%.1f%%", status.CPU)
 			memory = formatBytes(status.Memory)
+			if status.GPUMemory != nil {
+				gpu = formatBytes(*status.GPUMemory)
+			}
 			children = strconv.Itoa(status.Children)
 			descendants = strconv.Itoa(status.Descendants)
 			if status.Goroutines != nil {
 				goroutines = strconv.Itoa(*status.Goroutines)
 			}
-		}
-		if status.DiskUsage >= 0 {
-			disk = formatBytes(status.DiskUsage)
 		}
 		if status.ExitCode != nil {
 			exit = strconv.Itoa(*status.ExitCode)
@@ -469,16 +467,16 @@ func printStatuses(statuses []supervisor.Status) {
 			detail += fmt.Sprintf("restarts=%d", status.Restarts)
 		}
 		rows = append(rows, []string{
-			status.Name, status.Group, status.State, mode, pid, tcpPorts, cpu, memory, disk, children, descendants, goroutines, valueOrDash(status.Uptime), strconv.Itoa(status.Starts), strconv.Itoa(status.Priority), exit, detail,
+			status.Name, status.Group, status.State, mode, pid, tcpPorts, cpu, memory, gpu, children, descendants, goroutines, valueOrDash(status.Uptime), strconv.Itoa(status.Starts), strconv.Itoa(status.Priority), exit, detail,
 		})
 	}
 	fmt.Print(renderTable(rows))
 }
 
 // printHostLine prints a one-line summary of host resources (CPU cores, total
-// memory, total disk) above the process table so per-process CPU/memory numbers
+// memory, disk usage) above the process table so per-process CPU/memory numbers
 // have a baseline to compare against.
-func printHostLine(host *supervisor.HostInfo, diskTotal int64) {
+func printHostLine(host *supervisor.HostInfo, diskUsed, diskTotal int64) {
 	if host == nil {
 		return
 	}
@@ -487,7 +485,10 @@ func printHostLine(host *supervisor.HostInfo, diskTotal int64) {
 		parts = append(parts, formatBytes(host.TotalMemory)+" memory")
 	}
 	if diskTotal > 0 {
-		parts = append(parts, formatBytes(diskTotal)+" disk")
+		parts = append(parts, formatBytes(diskUsed)+"/"+formatBytes(diskTotal)+" disk")
+	}
+	if host.GPUTotalMemory > 0 {
+		parts = append(parts, formatBytes(host.GPUTotalMemory)+" gpu memory")
 	}
 	fmt.Printf("host: %s\n", strings.Join(parts, ", "))
 }

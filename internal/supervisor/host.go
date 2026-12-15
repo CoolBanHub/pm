@@ -12,6 +12,12 @@ import (
 type HostInfo struct {
 	TotalMemory int64 `json:"memory_total"` // physical memory in bytes
 	CPUCount    int   `json:"cpu_count"`    // logical CPU cores
+	// GPUSupported is false on a host that cannot measure GPU memory per
+	// process, where the UI leaves the metric out.
+	GPUSupported bool `json:"gpu_supported"`
+	// GPUTotalMemory is the GPU memory capacity in bytes, 0 when the GPU has
+	// no share of memory of its own.
+	GPUTotalMemory int64 `json:"gpu_memory_total"`
 }
 
 var (
@@ -24,8 +30,10 @@ var (
 func CachedHostInfo() *HostInfo {
 	hostInfoOnce.Do(func() {
 		hostInfo = &HostInfo{
-			TotalMemory: collectTotalMemory(),
-			CPUCount:    runtime.NumCPU(),
+			TotalMemory:    collectTotalMemory(),
+			CPUCount:       runtime.NumCPU(),
+			GPUSupported:   GPUSupported(),
+			GPUTotalMemory: gpuTotalMemory(),
 		}
 	})
 	return hostInfo

@@ -26,7 +26,10 @@ type Response struct {
 	Message   string               `json:"message,omitempty"`
 	Processes []supervisor.Status  `json:"processes,omitempty"`
 	Host      *supervisor.HostInfo `json:"host,omitempty"`
-	DiskTotal int64                `json:"disk_total,omitempty"`
+	// DiskUsed and DiskTotal are the bytes in use on, and the capacity of,
+	// the disk holding PM's state directory.
+	DiskUsed  int64 `json:"disk_used,omitempty"`
+	DiskTotal int64 `json:"disk_total,omitempty"`
 }
 
 func Call(socket string, request Request) (Response, error) {
@@ -121,11 +124,10 @@ func (s *Server) dispatch(request Request) (Response, bool) {
 		statuses, err := s.manager.Status(request.Names)
 		if err == nil {
 			supervisor.CollectMetrics(statuses)
-			s.manager.ApplyDiskUsage(statuses)
 		}
 		resp := result(statuses, err)
 		resp.Host = supervisor.CachedHostInfo()
-		resp.DiskTotal = s.manager.DiskTotal()
+		resp.DiskUsed, resp.DiskTotal = supervisor.DiskSpace(s.runtime.StateDir)
 		return resp, false
 	case "start":
 		return resultMessage("started "+targets(request.Names), s.manager.Start(request.Names)), false

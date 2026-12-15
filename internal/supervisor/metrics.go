@@ -23,6 +23,7 @@ func CollectMetrics(statuses []Status) {
 	if output, err := exec.Command("ps", "-ax", "-o", "pid=,ppid=,%cpu=,rss=").Output(); err == nil {
 		children := applyProcessMetrics(statuses, output)
 		collectTCPPortMetrics(statuses, children)
+		collectGPUMetrics(statuses, children)
 	}
 	collectGoroutineMetrics(statuses)
 }
